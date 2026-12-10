@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Interface
+- New emblem: the left half of a fingerprint whose ridges run on to the right as table rows. It is the app, window and package icon (PNG, ICO), sits next to the wordmark in the sidebar and in the password dialogs, and draws itself once on the start screen.
+- Depth on the ink-and-paper look: soft shadows under the sidebar, cards, the drop zone and the primary buttons; gentle top-down gradients and a lighter top edge on surfaces; a halo on the active step.
+- Motion: pages slide and fade between Files → Review → Output and between the start and project views, review checks appear one after another, the progress ring eases to each new value, cards and primary buttons lift on hover and sink when pressed, and a successful run ends with the emblem's rows extending and a check.
+- All motion stays under 400 ms and never blocks input. It is off when `SILUET_NO_ANIMATION=1` is set, on headless Qt platforms (tests, screenshot tool) and when Windows or macOS has UI effects turned off.
+- `tools/make_icons.py` regenerates the icons from `packaging/emblem-dark.svg`.
+
 ## 2.0.0 — 2026-11
 
 First public release under the name **Silüet** (previously an internal tool called "HTS Anonimleştirici").

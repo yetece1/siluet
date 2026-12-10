@@ -53,7 +53,7 @@ Get the latest build from [Releases](../../releases/latest):
 - **Windows 10/11:** `Siluet-windows.zip`. Extract it and run `Siluet.exe`; nothing to install.
 - **Linux (x86-64):** `Siluet-linux.tar.gz`. Extract it and run `./Siluet`; `./kur.sh` adds it to your application menu. Tested on X11 and Wayland.
 
-The interface is available in Turkish and English, with light and dark themes.
+The interface is available in Turkish and English, with light and dark themes. Animations are short and never block input; set `SILUET_NO_ANIMATION=1` to turn them off.
 
 ### Build from source
 
@@ -116,7 +116,7 @@ Son sürüm [Releases](../../releases/latest) sayfasında:
 - **Windows 10/11:** `Siluet-windows.zip`. Çıkarın ve `Siluet.exe` dosyasını çalıştırın; kurulum gerekmez.
 - **Linux (x86-64):** `Siluet-linux.tar.gz`. Çıkarın ve `./Siluet` ile çalıştırın; `./kur.sh` uygulama menüsüne ekler. X11 ve Wayland üzerinde denendi.
 
-Arayüz Türkçe ve İngilizce, açık ve koyu temalıdır.
+Arayüz Türkçe ve İngilizce, açık ve koyu temalıdır. Animasyonlar kısadır ve girdiyi hiç engellemez; kapatmak için `SILUET_NO_ANIMATION=1`.
 
 ### Sınırlar
 
