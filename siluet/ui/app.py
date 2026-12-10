@@ -9,7 +9,7 @@ from PySide6.QtCore import QObject, QSettings, Qt, QTimer, Slot
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QApplication, QFileDialog, QFrame, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPushButton,
-    QStackedWidget, QVBoxLayout, QWidget,
+    QVBoxLayout, QWidget,
 )
 
 from .. import __version__
@@ -22,9 +22,10 @@ from .i18n import t
 from .project_view import ProjectView
 from .recent import RecentProjects
 from .start_view import StartView, eyebrow
-from . import icons
+from . import icons, motion
+from .emblem import EmblemWidget
 from .theme import apply_theme, resolve_mode, tokens
-from .widgets import LanguageSwitch, ThemeSwitch
+from .widgets import FadeStack, LanguageSwitch, ThemeSwitch
 
 APP_NAME = "Silüet"
 MIN_WIDTH, MIN_HEIGHT = 1040, 680
@@ -43,6 +44,7 @@ class MainWindow(QMainWindow):
         self.recent = RecentProjects(self.settings)
         self.project: Project | None = None
         self.project_view: ProjectView | None = None
+        self._intro_played = False
         self.setWindowTitle(APP_NAME)
         self.setMinimumSize(MIN_WIDTH, MIN_HEIGHT)
         self.resize(1240, 800)
@@ -60,10 +62,12 @@ class MainWindow(QMainWindow):
         layout.setContentsMargins(12, 12, 0, 12)
         layout.setSpacing(0)
         layout.addWidget(self._build_sidebar())
-        self.stack = QStackedWidget()
+        self.stack = FadeStack()
         self.stack.setObjectName("content")
         layout.addWidget(self.stack, 1)
-        self.start_view = StartView()
+        # Amblem açılışı yalnız pencere ilk kurulurken oynar; dil/tema değişiminde değil.
+        self.start_view = StartView(intro=view_state is None and not self._intro_played)
+        self._intro_played = True
         self.stack.addWidget(self.start_view)
         self.start_view.create_requested.connect(self.create_project)
         self.start_view.open_requested.connect(self.open_project)
@@ -74,7 +78,7 @@ class MainWindow(QMainWindow):
             old.deleteLater()
         self.project_view = None
         if self.project is not None:
-            self._mount_project_view(view_state)
+            self._mount_project_view(view_state, animate=False)
         self._refresh_recent()
         self._refresh_sidebar()
 
@@ -88,6 +92,8 @@ class MainWindow(QMainWindow):
         layout.setSpacing(0)
         mark_row = QHBoxLayout()
         mark_row.setSpacing(10)
+        self.sidebar_emblem = EmblemWidget(38)
+        mark_row.addWidget(self.sidebar_emblem, 0, Qt.AlignVCenter)
         mark = QLabel(wordmark_html(tok["accent"]))
         mark.setObjectName("wordmark")
         mark.setTextFormat(Qt.RichText)
@@ -192,6 +198,7 @@ class MainWindow(QMainWindow):
 
         self.password_button.clicked.connect(self._change_password)
         self.close_button.clicked.connect(self.close_project)
+        motion.shadow(bar, blur=34, y=6)
         return bar
 
     def _refresh_sidebar(self) -> None:
@@ -347,16 +354,16 @@ class MainWindow(QMainWindow):
         self._offer_backup_cleanup(project.path)
         self.project = project
         self.recent.add(project.path)
-        self._mount_project_view(None)
+        self._mount_project_view(None, animate=True)
         self._refresh_recent()
         self._refresh_sidebar()
 
-    def _mount_project_view(self, state: dict | None) -> None:
+    def _mount_project_view(self, state: dict | None, animate: bool) -> None:
         self.project_view = ProjectView(self.project, self.settings, self, state)
         self.project_view.close_requested.connect(self.close_project)
         self.project_view.busy_changed.connect(lambda busy: self._set_toggles_enabled(not busy))
         self.stack.addWidget(self.project_view)
-        self.stack.setCurrentWidget(self.project_view)
+        self.stack.set_current(self.project_view, animate=animate)
         self.setWindowTitle(f"{APP_NAME} — {self.project.path.name}")
 
     def _change_password(self) -> None:
@@ -368,6 +375,7 @@ class MainWindow(QMainWindow):
             self.inform(t("dlg.busy_title"), t("dlg.busy_close"), "warning")
             return
         if self.project_view is not None:
+            self.stack.set_current(self.start_view)
             self.stack.removeWidget(self.project_view)
             self.project_view.deleteLater()
             self.project_view = None

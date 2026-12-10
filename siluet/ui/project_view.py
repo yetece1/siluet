@@ -16,7 +16,8 @@ from .file_tree import DATA_ROLE, KIND_FILE, KIND_GROUP, KIND_ROLE, FileTree, _k
 from .i18n import t
 from .preflight import Blocker, collect_xlsx_report, preflight
 from .result_dialog import open_folder, summarize
-from . import icons
+from . import icons, motion
+from .emblem import EmblemWidget
 from .start_view import eyebrow
 from .theme import tokens
 from .widgets import FadeStack, ProgressRing, StepBar
@@ -95,7 +96,7 @@ class ProjectView(QWidget):
         self._set_banner(state.get("banner", ""))
         self.refresh()
         if self.last_results is not None:
-            self._render_results(self.last_results)
+            self._render_results(self.last_results, celebrate=False)
         self.go_to_step(state.get("step", 0))
 
     def export_state(self) -> dict:
@@ -113,7 +114,7 @@ class ProjectView(QWidget):
         return text.strip() if ok and text.strip() else None
 
     def show_result(self, results, output_dir: Path) -> None:
-        self._render_results(results)
+        self._render_results(results, celebrate=True)
 
     # -- kurulum --
     def _build(self) -> None:
@@ -149,6 +150,7 @@ class ProjectView(QWidget):
         tile.setPixmap(icons.pixmap("upload", tok["accent"], 24))
         tile.setStyleSheet(f"background: {tok['accent_soft']}; border-radius: 18px;")
         zone.addWidget(tile, 0, Qt.AlignVCenter)
+        motion.shadow(self.drop_zone, blur=26, y=5, strength=0.8)
         text = QVBoxLayout()
         text.setSpacing(4)
         title = QLabel(t("files.drop_title"))
@@ -206,6 +208,7 @@ class ProjectView(QWidget):
         self.next_button.setIcon(icons.icon("arrow_right", tok["on_accent"], 16))
         self.next_button.setLayoutDirection(Qt.RightToLeft)
         self.next_button.setCursor(Qt.PointingHandCursor)
+        motion.lift_on_hover(self.next_button, rest=(14, 3), lifted=(22, 6), accent=True)
         footer.addWidget(self.next_button)
         layout.addLayout(footer)
 
@@ -244,6 +247,7 @@ class ProjectView(QWidget):
             box.addWidget(value)
             box.addWidget(caption)
             self.stat_labels[key] = value
+            motion.shadow(cell, blur=20, y=3)
             stats.addWidget(cell, 0, column)
         layout.addLayout(stats)
         layout.addSpacing(28)
@@ -266,6 +270,7 @@ class ProjectView(QWidget):
         self.open_output_button = QPushButton(t("review.open"))
         output_row.addWidget(self.output_button)
         output_row.addWidget(self.open_output_button)
+        motion.shadow(output_card, blur=20, y=3)
         layout.addWidget(output_card)
         layout.addSpacing(28)
 
@@ -278,8 +283,10 @@ class ProjectView(QWidget):
         checks.setHorizontalSpacing(24)
         checks.setVerticalSpacing(0)
         self.check_rows: list[tuple[QLabel, QLabel]] = []
+        self.check_widgets: list[QWidget] = []
         for index, (key, _codes) in enumerate(CHECKS):
-            row = QHBoxLayout()
+            holder = QWidget()
+            row = QHBoxLayout(holder)
             row.setContentsMargins(0, 8, 0, 8)
             row.setSpacing(10)
             mark = QLabel()
@@ -288,8 +295,10 @@ class ProjectView(QWidget):
             text = QLabel(t(key))
             row.addWidget(mark)
             row.addWidget(text, 1)
-            checks.addLayout(row, index % 3, index // 3)
+            checks.addWidget(holder, index % 3, index // 3)
             self.check_rows.append((mark, text))
+            self.check_widgets.append(holder)
+        motion.shadow(checks_card, blur=20, y=3)
         layout.addWidget(checks_card)
         layout.addSpacing(14)
         self.blocker_label = QLabel()
@@ -309,6 +318,7 @@ class ProjectView(QWidget):
         self.start_button.setMinimumWidth(180)
         self.start_button.setIcon(icons.icon("lock", tok["on_accent"], 16))
         self.start_button.setCursor(Qt.PointingHandCursor)
+        motion.lift_on_hover(self.start_button, rest=(14, 3), lifted=(22, 6), accent=True)
         footer.addWidget(self.start_button)
         layout.addLayout(footer)
 
@@ -363,6 +373,9 @@ class ProjectView(QWidget):
         self.result_tile.setFixedSize(56, 56)
         self.result_tile.setAlignment(Qt.AlignCenter)
         title_row.addWidget(self.result_tile)
+        # Başarılı bitişte amblem: satırlar yeniden uzar ve tamam rozeti belirir.
+        self.result_emblem = EmblemWidget(72)
+        title_row.addWidget(self.result_emblem)
         self.result_title = QLabel()
         self.result_title.setObjectName("display")
         title_row.addWidget(self.result_title, 1)
@@ -382,6 +395,7 @@ class ProjectView(QWidget):
             caption.setObjectName("stat_label")
             box.addWidget(value)
             box.addWidget(caption)
+            motion.shadow(cell, blur=20, y=3)
             numbers.addWidget(cell, 0, column)
         result.addLayout(numbers)
         result.addSpacing(18)
@@ -404,6 +418,7 @@ class ProjectView(QWidget):
         self.open_result_button = QPushButton(t("run.open_output"))
         self.open_result_button.setObjectName("primary")
         self.open_result_button.setIcon(icons.icon("folder", tokens()["on_accent"], 16))
+        motion.lift_on_hover(self.open_result_button, rest=(14, 3), lifted=(22, 6), accent=True)
         actions.addWidget(self.open_result_button)
         result.addLayout(actions)
         self.run_stack.addWidget(result_page)
@@ -427,9 +442,11 @@ class ProjectView(QWidget):
         if self.is_busy() and self._worker_kind == "process":
             index = 2
         index = max(0, min(index, self._reachable_step() if index != 2 or self.last_results is None else 2))
-        self.step = index
+        previous, self.step = self.step, index
         self.pages.setCurrentIndex(index)
         self.step_bar.update_state(index, self._reachable_step())
+        if index == 1 and previous != 1:
+            motion.stagger(self.check_widgets)
 
     @Slot(int)
     def _on_step_selected(self, index: int) -> None:
@@ -757,10 +774,17 @@ class ProjectView(QWidget):
         self.go_to_step(2)
         self.show_result(results, self.output_dir)
 
-    def _render_results(self, results) -> None:
+    def _render_results(self, results, celebrate: bool = False) -> None:
         ok, failed = summarize(results)
         tok = tokens()
         self.result_title.setText(t("run.done_title") if not failed else t("run.partial_title"))
+        self.result_tile.setVisible(bool(failed))
+        self.result_emblem.setVisible(not failed)
+        if not failed:
+            if celebrate:
+                self.result_emblem.play_done()
+            else:
+                self.result_emblem.show_done()
         self.result_tile.setPixmap(icons.pixmap("check" if not failed else "cross", tok["ok"] if not failed else tok["accent"], 26))
         self.result_tile.setStyleSheet(f"background: {tok['ok_soft'] if not failed else tok['accent_soft']}; border-radius: 18px;")
         self.result_ok.setText(str(ok))

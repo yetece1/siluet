@@ -8,7 +8,8 @@ from PySide6.QtWidgets import (
     QFrame, QGridLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton, QVBoxLayout, QWidget,
 )
 
-from . import icons
+from . import icons, motion
+from .emblem import EmblemWidget
 from .i18n import t
 from .theme import tokens
 
@@ -41,7 +42,9 @@ class ActionCard(QPushButton):
         tile.setFixedSize(44, 44)
         tile.setAlignment(Qt.AlignCenter)
         tile.setPixmap(icons.pixmap(icon_name, tok["on_accent"] if primary else tok["ink"], 20))
-        tile.setStyleSheet(f"background: {tok['accent'] if primary else tok['sunken']}; border-radius: 14px;")
+        background = (f"qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {tok['accent_top']}, stop:1 {tok['accent']})"
+                      if primary else tok["sunken"])
+        tile.setStyleSheet(f"background: {background}; border-radius: 14px;")
         heading = QLabel(title)
         heading.setObjectName("h2")
         detail = QLabel(hint)
@@ -67,25 +70,37 @@ class StartView(QWidget):
     open_requested = Signal()
     recent_selected = Signal(Path)
 
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(self, parent: QWidget | None = None, intro: bool = False) -> None:
         super().__init__(parent)
         self.setObjectName("content")
         outer = QVBoxLayout(self)
-        outer.setContentsMargins(56, 56, 56, 40)
+        outer.setContentsMargins(56, 48, 56, 40)
         outer.setSpacing(0)
-        outer.addWidget(eyebrow(t("start.eyebrow")))
-        outer.addSpacing(10)
+        hero = QHBoxLayout()
+        hero.setSpacing(24)
+        words = QVBoxLayout()
+        words.setSpacing(0)
+        words.addSpacing(8)
+        words.addWidget(eyebrow(t("start.eyebrow")))
+        words.addSpacing(10)
         headline = QLabel(t("app.tagline"))
         headline.setObjectName("display")
         headline.setWordWrap(True)
-        outer.addWidget(headline)
-        outer.addSpacing(10)
+        words.addWidget(headline)
+        words.addSpacing(10)
         description = QLabel(t("app.description"))
         description.setObjectName("muted")
         description.setWordWrap(True)
         description.setMaximumWidth(640)
-        outer.addWidget(description)
-        outer.addSpacing(32)
+        words.addWidget(description)
+        words.addStretch(1)
+        hero.addLayout(words, 1)
+        # Amblem: açılışta sırtlar sırayla çizilir, ardından tablo satırları uzar.
+        self.emblem = EmblemWidget(112, intro_on_show=intro)
+        motion.shadow(self.emblem, blur=28, y=7)
+        hero.addWidget(self.emblem, 0, Qt.AlignTop | Qt.AlignRight)
+        outer.addLayout(hero)
+        outer.addSpacing(30)
 
         actions = QHBoxLayout()
         actions.setSpacing(14)
@@ -93,6 +108,8 @@ class StartView(QWidget):
         self.open_button = ActionCard("folder", t("start.open"), t("start.open_hint"))
         actions.addWidget(self.new_button)
         actions.addWidget(self.open_button)
+        motion.lift_on_hover(self.new_button, accent=True)
+        motion.lift_on_hover(self.open_button)
         outer.addLayout(actions)
         outer.addSpacing(40)
 

@@ -2,10 +2,11 @@
 from __future__ import annotations
 
 from PySide6.QtWidgets import (
-    QDialog, QDialogButtonBox, QLabel, QLineEdit, QVBoxLayout, QWidget,
+    QDialog, QDialogButtonBox, QHBoxLayout, QLabel, QLineEdit, QVBoxLayout, QWidget,
 )
 
 from ..crypto_store import MIN_PASSWORD_LENGTH
+from .emblem import EmblemWidget
 from .i18n import t
 
 
@@ -21,6 +22,17 @@ def _labelled(layout: QVBoxLayout, text: str, field: QLineEdit) -> None:
     label.setObjectName("eyebrow")
     layout.addWidget(label)
     layout.addWidget(field)
+
+
+def _heading(title: str) -> QHBoxLayout:
+    """Pencere başlığı: küçük amblem ve başlık."""
+    row = QHBoxLayout()
+    row.setSpacing(12)
+    row.addWidget(EmblemWidget(34))
+    heading = QLabel(title)
+    heading.setObjectName("h1")
+    row.addWidget(heading, 1)
+    return row
 
 
 def password_problem(first: str, second: str) -> str:
@@ -39,9 +51,7 @@ class NewPasswordDialog(QDialog):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(24, 22, 24, 20)
         layout.setSpacing(8)
-        heading = QLabel(title)
-        heading.setObjectName("h1")
-        layout.addWidget(heading)
+        layout.addLayout(_heading(title))
         if intro:
             text = QLabel(intro)
             text.setWordWrap(True)
@@ -87,9 +97,7 @@ class PasswordPromptDialog(QDialog):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(24, 22, 24, 20)
         layout.setSpacing(8)
-        heading = QLabel(title)
-        heading.setObjectName("h1")
-        layout.addWidget(heading)
+        layout.addLayout(_heading(title))
         self.field = _password_field()
         _labelled(layout, t("pw.prompt", name=project_name), self.field)
         self.error = QLabel()
