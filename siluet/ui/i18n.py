@@ -10,6 +10,7 @@ from PySide6.QtCore import QObject, Signal
 STRINGS: dict[str, dict[str, str]] = {
     "tr": {
         "app.tagline": "Kimlik gider, şekil kalır.",
+        "app.tagline_accent": "şekil",
         "app.description": "HTS Excel dosyalarını tablo yapısını, biçimi ve ana/karşı baz ilişkilerini koruyarak anonimleştirir. Her şey bu bilgisayarda kalır.",
         "side.how": "Nasıl çalışır",
         "side.how1": "Excel dosyalarını bırakın; ana ve karşı baz içerikten eşleşir.",
@@ -174,6 +175,7 @@ STRINGS: dict[str, dict[str, str]] = {
     },
     "en": {
         "app.tagline": "The identity goes, the shape stays.",
+        "app.tagline_accent": "shape",
         "app.description": "Anonymizes Turkish telecom (HTS) Excel records while keeping table structure, formatting and the links between paired files. Everything stays on this computer.",
         "side.how": "How it works",
         "side.how1": "Drop the Excel files; main and counterpart records are paired by content.",

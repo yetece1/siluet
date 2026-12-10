@@ -1,6 +1,7 @@
 """Başlangıç ekranı: yeni proje, proje aç, son projeler."""
 from __future__ import annotations
 
+import html
 from pathlib import Path
 
 from PySide6.QtCore import QSize, Qt, Signal
@@ -26,6 +27,18 @@ def rule() -> QFrame:
     return line
 
 
+def headline_html(tagline: str, accent_word: str, accent: str) -> str:
+    """Başlık iki satır: virgülden sonra satır atlanır, vurgu kelimesi zinober."""
+    text = html.escape(tagline)
+    first, sep, rest = text.partition(", ")
+    if sep:
+        text = f"{first},<br>{rest}"
+    word = html.escape(accent_word)
+    if word and word in text:
+        text = text.replace(word, f'<span style="color:{accent}">{word}</span>', 1)
+    return text
+
+
 class ActionCard(QPushButton):
     """İki satırlı büyük eylem düğmesi: numara, başlık ve açıklama."""
 
@@ -41,10 +54,13 @@ class ActionCard(QPushButton):
         tile = QLabel()
         tile.setFixedSize(44, 44)
         tile.setAlignment(Qt.AlignCenter)
+        self.setProperty("primary", primary)
         tile.setPixmap(icons.pixmap(icon_name, tok["on_accent"] if primary else tok["ink"], 20))
-        background = (f"qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {tok['accent_top']}, stop:1 {tok['accent']})"
-                      if primary else tok["sunken"])
-        tile.setStyleSheet(f"background: {background}; border-radius: 14px;")
+        if primary:
+            tile.setObjectName("accent_tile")
+            tile.setStyleSheet("border-radius: 14px;")
+        else:
+            tile.setStyleSheet(f"background: {tok['sunken']}; border-radius: 14px;")
         heading = QLabel(title)
         heading.setObjectName("h2")
         detail = QLabel(hint)
@@ -74,24 +90,32 @@ class StartView(QWidget):
         super().__init__(parent)
         self.setObjectName("content")
         outer = QVBoxLayout(self)
-        outer.setContentsMargins(56, 48, 56, 40)
+        outer.setContentsMargins(52, 40, 56, 36)
         outer.setSpacing(0)
         hero = QHBoxLayout()
-        hero.setSpacing(24)
+        hero.setSpacing(34)
+        # Amblem kahraman öğesi: arkasında zinober ışıma; açılışta sırtlar sırayla çizilir,
+        # ardından tablo satırları uzar.
+        self.emblem = EmblemWidget(140, intro_on_show=intro)
+        motion.glow(self.emblem, blur=70, y=14)
+        hero.addWidget(self.emblem, 0, Qt.AlignVCenter)
         words = QVBoxLayout()
         words.setSpacing(0)
+        words.addStretch(1)
+        hero_eyebrow = QLabel(t("start.eyebrow").upper())
+        hero_eyebrow.setObjectName("hero_eyebrow")
+        words.addWidget(hero_eyebrow)
         words.addSpacing(8)
-        words.addWidget(eyebrow(t("start.eyebrow")))
-        words.addSpacing(10)
-        headline = QLabel(t("app.tagline"))
-        headline.setObjectName("display")
-        headline.setWordWrap(True)
-        words.addWidget(headline)
+        self.headline = QLabel(headline_html(t("app.tagline"), t("app.tagline_accent"), tokens()["accent"]))
+        self.headline.setObjectName("display")
+        self.headline.setTextFormat(Qt.RichText)
+        self.headline.setWordWrap(True)
+        words.addWidget(self.headline)
         words.addSpacing(10)
         description = QLabel(t("app.description"))
         description.setObjectName("muted")
         description.setWordWrap(True)
-        description.setMaximumWidth(640)
+        description.setMaximumWidth(620)
         # Ayrı satırda: dikey yerleşim, çocuklarının en dar azami genişliğiyle sınırlanır.
         description_row = QHBoxLayout()
         description_row.addWidget(description, 1)
@@ -99,10 +123,6 @@ class StartView(QWidget):
         words.addLayout(description_row)
         words.addStretch(1)
         hero.addLayout(words, 1)
-        # Amblem: açılışta sırtlar sırayla çizilir, ardından tablo satırları uzar.
-        self.emblem = EmblemWidget(112, intro_on_show=intro)
-        motion.shadow(self.emblem, blur=28, y=7)
-        hero.addWidget(self.emblem, 0, Qt.AlignTop | Qt.AlignRight)
         outer.addLayout(hero)
         outer.addSpacing(30)
 

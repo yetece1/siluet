@@ -89,19 +89,27 @@ def stagger(widgets: list[QWidget], step: int = 45, duration: int = 220) -> None
         return
     step = min(step, max(0, (400 - duration) // max(len(widgets) - 1, 1)))
     for index, widget in enumerate(widgets):
-        effect = QGraphicsOpacityEffect(widget)
-        effect.setOpacity(0.0)
-        widget.setGraphicsEffect(effect)
-        sequence = QSequentialAnimationGroup(widget)
-        sequence.addPause(index * step)
-        fade = QPropertyAnimation(effect, b"opacity")
-        fade.setDuration(duration)
-        fade.setStartValue(0.0)
-        fade.setEndValue(1.0)
-        fade.setEasingCurve(QEasingCurve.OutCubic)
-        sequence.addAnimation(fade)
-        sequence.finished.connect(lambda w=widget, e=effect: _drop_effect(w, e))
-        sequence.start(QAbstractAnimation.DeleteWhenStopped)
+        fade_in(widget, index * step, duration)
+
+
+def fade_in(widget: QWidget, delay: int, duration: int = 220) -> None:
+    """Widget'ı delay ms sonra soldurarak belirtir; bitince efekt kaldırılır."""
+    if not enabled() or widget.graphicsEffect() is not None:
+        return
+    effect = QGraphicsOpacityEffect(widget)
+    effect.setOpacity(0.0)
+    widget.setGraphicsEffect(effect)
+    sequence = QSequentialAnimationGroup(widget)
+    if delay > 0:
+        sequence.addPause(delay)
+    fade = QPropertyAnimation(effect, b"opacity")
+    fade.setDuration(duration)
+    fade.setStartValue(0.0)
+    fade.setEndValue(1.0)
+    fade.setEasingCurve(QEasingCurve.OutCubic)
+    sequence.addAnimation(fade)
+    sequence.finished.connect(lambda w=widget, e=effect: _drop_effect(w, e))
+    sequence.start(QAbstractAnimation.DeleteWhenStopped)
 
 
 def _drop_effect(widget: QWidget, effect) -> None:
@@ -120,6 +128,16 @@ def shadow(widget: QWidget, blur: float = 22, y: float = 4, strength: float = 1.
     return effect
 
 
+def glow(widget: QWidget, blur: float = 60, y: float = 10, strength: float = 1.0) -> QGraphicsDropShadowEffect:
+    """Zinober ışıma: vurgu renginde, yumuşak ve geniş bir gölge (amblemin arkası gibi)."""
+    effect = QGraphicsDropShadowEffect(widget)
+    effect.setBlurRadius(blur)
+    effect.setOffset(0, y)
+    effect.setColor(shadow_color(strength * 1.5, accent=True))
+    widget.setGraphicsEffect(effect)
+    return effect
+
+
 def shadow_color(strength: float = 1.0, accent: bool = False) -> QColor:
     tok = tokens()
     color = QColor(tok["accent"] if accent else tok["shadow"])
@@ -131,13 +149,14 @@ def shadow_color(strength: float = 1.0, accent: bool = False) -> QColor:
 class HoverLift(QObject):
     """Üzerine gelince gölgeyi büyütüp hafifçe vurgu rengine kaydırır (≤ 200 ms)."""
 
-    def __init__(self, widget: QWidget, rest: tuple[float, float] = (18, 3), lifted: tuple[float, float] = (30, 8),
-                 accent: bool = False) -> None:
+    def __init__(self, widget: QWidget, rest: tuple[float, float] = (22, 5), lifted: tuple[float, float] = (34, 10),
+                 accent: bool = False, accent_rest: bool = False) -> None:
         super().__init__(widget)
         self.widget = widget
-        self.rest, self.lifted, self.accent = rest, lifted, accent
+        self.rest, self.lifted, self.accent, self.accent_rest = rest, lifted, accent, accent_rest
         self.effect = shadow(widget, rest[0], rest[1])
         self._value = 0.0
+        self._apply(0.0)
         self.anim = QVariantAnimation(self)
         self.anim.setDuration(FAST + 40)
         self.anim.setEasingCurve(QEasingCurve.OutCubic)
@@ -149,7 +168,7 @@ class HoverLift(QObject):
         v = self._value
         self.effect.setBlurRadius(self.rest[0] + (self.lifted[0] - self.rest[0]) * v)
         self.effect.setOffset(0, self.rest[1] + (self.lifted[1] - self.rest[1]) * v)
-        rest_color = shadow_color(1.0)
+        rest_color = shadow_color(0.7, accent=True) if self.accent_rest else shadow_color(1.0)
         if self.accent:
             target = shadow_color(1.0, accent=True)
             color = QColor(
