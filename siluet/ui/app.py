@@ -25,7 +25,7 @@ from .start_view import StartView, eyebrow
 from . import icons, motion
 from .emblem import EmblemWidget
 from .theme import apply_theme, resolve_mode, tokens
-from .widgets import FadeStack, LanguageSwitch, ThemeSwitch
+from .widgets import Backdrop, FadeStack, LanguageSwitch, ThemeSwitch
 
 APP_NAME = "Silüet"
 MIN_WIDTH, MIN_HEIGHT = 1040, 680
@@ -56,7 +56,7 @@ class MainWindow(QMainWindow):
 
     # -- kurulum: dil veya tema değişince bütün arayüz yeniden kurulur --
     def _build(self, view_state: dict | None = None) -> None:
-        root = QWidget()
+        root = Backdrop(glow_x=12 + SIDEBAR_WIDTH)
         root.setObjectName("root")
         layout = QHBoxLayout(root)
         layout.setContentsMargins(12, 12, 0, 12)
@@ -198,7 +198,7 @@ class MainWindow(QMainWindow):
 
         self.password_button.clicked.connect(self._change_password)
         self.close_button.clicked.connect(self.close_project)
-        motion.shadow(bar, blur=34, y=6)
+        motion.shadow(bar, blur=40, y=8, strength=1.2)
         return bar
 
     def _refresh_sidebar(self) -> None:

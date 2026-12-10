@@ -1,10 +1,12 @@
 """Özel çizilen arayüz parçaları: tema anahtarı, dil seçici, adım göstergesi, ilerleme halkası."""
 from __future__ import annotations
 
+import random
+
 from PySide6.QtCore import (
     Property, QEasingCurve, QPointF, QPropertyAnimation, QRectF, QSize, Qt, Signal,
 )
-from PySide6.QtGui import QBrush, QColor, QConicalGradient, QFont, QLinearGradient, QFontMetricsF, QPainter, QPen
+from PySide6.QtGui import QBrush, QColor, QConicalGradient, QFont, QFontMetricsF, QImage, QLinearGradient, QPainter, QPen, QPixmap, QRadialGradient
 from PySide6.QtWidgets import (
     QAbstractButton, QButtonGroup, QHBoxLayout, QPushButton, QSizePolicy, QStackedWidget,
     QWidget,
@@ -12,6 +14,60 @@ from PySide6.QtWidgets import (
 
 from . import icons, motion
 from .theme import MONO, SANS, tokens
+
+
+def _soft_glow(centre: QPointF, radius: float, color: QColor, strength: float) -> QRadialGradient:
+    """Yumuşak düşüşlü (üstel) radyal ışıma; seyrek duraklı gradyanın halka izini önler."""
+    gradient = QRadialGradient(centre, radius)
+    for i in range(13):
+        position = i / 12
+        alpha = color.alphaF() * strength * (1 - position) ** 2.2
+        gradient.setColorAt(position, QColor.fromRgbF(color.redF(), color.greenF(), color.blueF(), alpha))
+    return gradient
+
+
+_GRAIN: list[QPixmap] = []
+
+
+def _grain() -> QPixmap:
+    """Gradyanın 8 bitlik basamaklarını kıran, gözle görülmeyecek kadar hafif kumlama dokusu."""
+    if not _GRAIN:
+        rng = random.Random(7)  # sabit tohum: her çizimde aynı doku, titreme yok
+        image = QImage(96, 96, QImage.Format_ARGB32_Premultiplied)
+        for y in range(96):
+            for x in range(96):
+                level = rng.randrange(256)
+                shade = 255 if level & 1 else 0
+                image.setPixelColor(x, y, QColor(shade, shade, shade, (level >> 1) % 7))
+        _GRAIN.append(QPixmap.fromImage(image))
+    return _GRAIN[0]
+
+
+class Backdrop(QWidget):
+    """Pencere zemini: kâğıt/mürekkep tonunda dikey yıkama ve içerik alanının üst kısmında
+    hafif bir zinober ışıması. Düz dolgu yerine, ama yazının arkasında okunurluğu bozmayacak
+    kadar soluk."""
+
+    def __init__(self, glow_x: int = 0, parent=None) -> None:
+        super().__init__(parent)
+        self.glow_x = glow_x  # ışımanın merkezi: içerik alanının sol kenarı (kenar çubuğundan sonra)
+        self.setAttribute(Qt.WA_StyledBackground, False)
+
+    def paintEvent(self, _event) -> None:  # noqa: N802
+        tok = tokens()
+        p = QPainter(self)
+        rect = QRectF(self.rect())
+        wash = QLinearGradient(0, 0, 0, rect.height())
+        wash.setColorAt(0, QColor(tok["bg_top"]))
+        wash.setColorAt(1, QColor(tok["bg"]))
+        p.fillRect(rect, wash)
+        glow = QColor(tok["glow"])
+        radius = max(rect.width(), rect.height()) * 0.42
+        centre = QPointF(self.glow_x + 150, 110)
+        p.fillRect(rect, _soft_glow(centre, radius, glow, 1.0))
+        p.fillRect(rect, _soft_glow(QPointF(rect.width(), rect.height()), radius * 0.9, glow, 0.5))
+        p.drawTiledPixmap(rect, _grain())
+        p.end()
 
 
 class ThemeSwitch(QAbstractButton):
@@ -154,8 +210,15 @@ class StepBar(QWidget):
             if index < len(slots) - 1:
                 line_y = cy
                 start = rect.left() + 4 + d + 12 + QFontMetricsF(label_font).horizontalAdvance(self.labels[index]) + 16
-                p.setPen(QPen(QColor(tok["ink"] if index < self.current else tok["line_strong"]), 1.2))
-                p.drawLine(QPointF(start, line_y), QPointF(slots[index + 1].left() - 12, line_y))
+                end = slots[index + 1].left() - 8
+                if index < self.current:
+                    bar = QLinearGradient(QPointF(start, line_y), QPointF(end, line_y))
+                    bar.setColorAt(0, QColor(tok["accent"]))
+                    bar.setColorAt(1, QColor(tok["accent_top"]))
+                    p.setPen(QPen(QBrush(bar), 2.4, Qt.SolidLine, Qt.RoundCap))
+                else:
+                    p.setPen(QPen(QColor(tok["line_strong"]), 1.2))
+                p.drawLine(QPointF(start, line_y), QPointF(end, line_y))
             if index == self.current:
                 p.setPen(Qt.NoPen)
                 p.setBrush(QColor(tok["accent_soft"]))
@@ -170,10 +233,10 @@ class StepBar(QWidget):
                 p.drawText(circle, Qt.AlignCenter, f"{index + 1}")
                 text_color = tok["ink"]
             elif index < self.current:
-                p.setPen(Qt.NoPen)
-                p.setBrush(QColor(tok["ink"]))
-                p.drawEllipse(circle)
-                p.drawPixmap(QPointF(circle.center().x() - 7, circle.center().y() - 7), icons.pixmap("check", tok["bg"], 14))
+                p.setPen(QPen(QColor(tok["accent_line"]), 1.2))
+                p.setBrush(QColor(tok["accent_soft"]))
+                p.drawEllipse(circle.adjusted(0.6, 0.6, -0.6, -0.6))
+                p.drawPixmap(QPointF(circle.center().x() - 7, circle.center().y() - 7), icons.pixmap("check", tok["accent"], 14))
                 text_color = tok["ink"]
             else:
                 hovered = index == self._hover
