@@ -2,10 +2,11 @@
 from __future__ import annotations
 
 from PySide6.QtWidgets import (
-    QDialog, QDialogButtonBox, QHBoxLayout, QLabel, QLineEdit, QVBoxLayout, QWidget,
+    QDialog, QDialogButtonBox, QFrame, QHBoxLayout, QLabel, QLineEdit, QVBoxLayout, QWidget,
 )
 
 from ..crypto_store import MIN_PASSWORD_LENGTH
+from . import motion
 from .emblem import EmblemWidget
 from .i18n import t
 
@@ -22,6 +23,20 @@ def _labelled(layout: QVBoxLayout, text: str, field: QLineEdit) -> None:
     label.setObjectName("eyebrow")
     layout.addWidget(label)
     layout.addWidget(field)
+
+
+def _card_layout(dialog: QDialog) -> QVBoxLayout:
+    """Pencere içeriği, gradyan zemin üzerinde gölgeli bir kartta durur."""
+    outer = QVBoxLayout(dialog)
+    outer.setContentsMargins(14, 14, 14, 18)
+    card = QFrame()
+    card.setObjectName("dialog_card")
+    motion.shadow(card, blur=28, y=6)
+    outer.addWidget(card)
+    layout = QVBoxLayout(card)
+    layout.setContentsMargins(22, 20, 22, 18)
+    layout.setSpacing(8)
+    return layout
 
 
 def _heading(title: str) -> QHBoxLayout:
@@ -48,9 +63,7 @@ class NewPasswordDialog(QDialog):
     def __init__(self, parent: QWidget | None, title: str, intro: str = "") -> None:
         super().__init__(parent)
         self.setWindowTitle(title)
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(24, 22, 24, 20)
-        layout.setSpacing(8)
+        layout = _card_layout(self)
         layout.addLayout(_heading(title))
         if intro:
             text = QLabel(intro)
@@ -73,6 +86,7 @@ class NewPasswordDialog(QDialog):
         ok = self.buttons.button(QDialogButtonBox.Ok)
         ok.setText(t("pw.ok"))
         ok.setObjectName("primary")
+        motion.lift_on_hover(ok, rest=(16, 4), lifted=(24, 7), accent=True, accent_rest=True)
         self.buttons.button(QDialogButtonBox.Cancel).setText(t("pw.cancel"))
         self.buttons.accepted.connect(self.accept)
         self.buttons.rejected.connect(self.reject)
@@ -94,9 +108,7 @@ class PasswordPromptDialog(QDialog):
     def __init__(self, parent: QWidget | None, title: str, project_name: str) -> None:
         super().__init__(parent)
         self.setWindowTitle(title)
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(24, 22, 24, 20)
-        layout.setSpacing(8)
+        layout = _card_layout(self)
         layout.addLayout(_heading(title))
         self.field = _password_field()
         _labelled(layout, t("pw.prompt", name=project_name), self.field)
@@ -110,6 +122,7 @@ class PasswordPromptDialog(QDialog):
         ok = self.buttons.button(QDialogButtonBox.Ok)
         ok.setText(t("pw.open"))
         ok.setObjectName("primary")
+        motion.lift_on_hover(ok, rest=(16, 4), lifted=(24, 7), accent=True, accent_rest=True)
         self.buttons.button(QDialogButtonBox.Cancel).setText(t("pw.cancel"))
         self.buttons.accepted.connect(self.accept)
         self.buttons.rejected.connect(self.reject)
