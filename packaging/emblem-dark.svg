@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="512" height="512">
+<defs>
+<linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#24242b"/><stop offset="1" stop-color="#0d0d10"/></linearGradient>
+<linearGradient id="r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4704d"/><stop offset="1" stop-color="#c9432a"/></linearGradient>
+<linearGradient id="t" gradientUnits="userSpaceOnUse" x1="58" y1="0" x2="106" y2="0"><stop offset="0" stop-color="#e35536"/><stop offset=".55" stop-color="#ece8e1"/><stop offset="1" stop-color="#ece8e1"/></linearGradient>
+</defs>
+<rect x="4" y="4" width="120" height="120" rx="30" fill="url(#b)"/>
+<g fill="none" stroke-linecap="round" stroke-width="5">
+<path d="M58 54 A10 10 0 0 0 58 74" stroke="url(#r)"/>
+<path d="M58 44 A20 20 0 0 0 40.6 54.0" stroke="url(#r)"/>
+<path d="M38.2 66.8 A20 20 0 0 0 58 84" stroke="url(#r)"/>
+<path d="M58 34 A30 30 0 0 0 58 94" stroke="url(#r)"/>
+<path d="M58 24 A40 40 0 0 0 58 104" stroke="url(#r)"/>
+<path d="M58 24 H98" stroke="url(#t)"/>
+<path d="M58 34 H88" stroke="url(#t)"/>
+<path d="M58 44 H102" stroke="url(#t)"/>
+<path d="M58 54 H82" stroke="url(#t)"/>
+<path d="M54 64 H94" stroke="url(#t)"/>
+<path d="M58 74 H102" stroke="url(#t)"/>
+<path d="M58 84 H88" stroke="url(#t)"/>
+<path d="M58 94 H98" stroke="url(#t)"/>
+<path d="M58 104 H80" stroke="url(#t)"/>
+</g></svg>
