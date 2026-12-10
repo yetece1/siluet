@@ -7,6 +7,9 @@
 - Depth on the ink-and-paper look: soft shadows under the sidebar, cards, the drop zone and the primary buttons; gentle top-down gradients and a lighter top edge on surfaces; a halo on the active step.
 - Motion: pages slide and fade between Files → Review → Output and between the start and project views, review checks appear one after another, the progress ring eases to each new value, cards and primary buttons lift on hover and sink when pressed, and a successful run ends with the emblem's rows extending and a check.
 - All motion stays under 400 ms and never blocks input. It is off when `SILUET_NO_ANIMATION=1` is set, on headless Qt platforms (tests, screenshot tool) and when Windows or macOS has UI effects turned off.
+- Bolder surfaces: the window background is a paper/ink wash with a faint cinnabar glow and a light grain instead of a flat fill; cards, sidebar, buttons and role pickers carry visible gradients and a light top edge; the start screen leads with a 140 px emblem on a cinnabar glow and a two-line headline with the key word in accent.
+- Files step: accent drop zone (dashed accent border, accent upload tile, glow while dragging), accent-banded group rows, rounded row hover, rounded role pickers with a chevron, and newly added rows fade in from top to bottom. Password dialogs sit on a shadowed card.
+- Completed steps show an accent ring and a gradient connector.
 - `tools/make_icons.py` regenerates the icons from `packaging/emblem-dark.svg`.
 
 ## 2.0.0 — 2026-11
