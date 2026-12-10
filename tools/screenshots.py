@@ -44,7 +44,7 @@ def before_after(original: Path, anonymized: Path, out: Path) -> None:
     header_row = rows[1]  # GSM görüşme tablosu
     columns = [2, 4, 5, 6, 8]
     holder = QWidget()
-    holder.setObjectName("content")
+    holder.setObjectName("root")  # düz tema zemini (içerik alanları artık saydam)
     holder.setAutoFillBackground(True)
     layout = QHBoxLayout(holder)
     titles = ("KAYNAK", "SİLÜET ÇIKTISI") if i18n.language() == "tr" else ("SOURCE", "SILUET OUTPUT")
