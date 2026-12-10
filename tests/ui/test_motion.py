@@ -68,3 +68,23 @@ def test_progress_ring_jumps_to_value_without_motion(qtbot):
     assert ring.shown == 0.75
     ring.set_progress(0, 4)
     assert ring.shown == 0.0
+
+
+def test_headline_two_tone_and_escaped():
+    from siluet.ui.start_view import headline_html
+    html = headline_html("The identity goes, the shape stays.", "shape", "#d4472a")
+    assert html == 'The identity goes,<br>the <span style="color:#d4472a">shape</span> stays.'
+    assert "&lt;b&gt;" in headline_html("<b>, x", "", "#000")
+
+
+def test_backdrop_and_tree_reveal_are_safe_headless(qtbot):
+    from siluet.ui.file_tree import FileTree
+    from siluet.ui.widgets import Backdrop
+    backdrop = Backdrop(glow_x=100)
+    qtbot.addWidget(backdrop)
+    backdrop.resize(300, 200)
+    assert not backdrop.grab().isNull()
+    tree = FileTree()
+    qtbot.addWidget(tree)
+    tree.reveal()  # hareket kapalı: hiçbir şey yapmaz
+    assert tree._reveal_order is None
