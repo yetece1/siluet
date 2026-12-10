@@ -4,13 +4,13 @@ from __future__ import annotations
 from PySide6.QtCore import (
     Property, QEasingCurve, QPointF, QPropertyAnimation, QRectF, QSize, Qt, Signal,
 )
-from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPen
+from PySide6.QtGui import QBrush, QColor, QConicalGradient, QFont, QLinearGradient, QFontMetricsF, QPainter, QPen
 from PySide6.QtWidgets import (
-    QAbstractButton, QButtonGroup, QGraphicsOpacityEffect, QHBoxLayout, QPushButton, QSizePolicy, QStackedWidget,
+    QAbstractButton, QButtonGroup, QHBoxLayout, QPushButton, QSizePolicy, QStackedWidget,
     QWidget,
 )
 
-from . import icons
+from . import icons, motion
 from .theme import MONO, SANS, tokens
 
 
@@ -150,15 +150,20 @@ class StepBar(QWidget):
         label_font.setPixelSize(13)
         label_font.setWeight(QFont.Medium)
         for index, rect in enumerate(slots):
-            circle = QRectF(rect.left(), cy - d / 2, d, d)
+            circle = QRectF(rect.left() + 4, cy - d / 2, d, d)
             if index < len(slots) - 1:
                 line_y = cy
-                start = rect.left() + d + 12 + QFontMetricsF(label_font).horizontalAdvance(self.labels[index]) + 16
+                start = rect.left() + 4 + d + 12 + QFontMetricsF(label_font).horizontalAdvance(self.labels[index]) + 16
                 p.setPen(QPen(QColor(tok["ink"] if index < self.current else tok["line_strong"]), 1.2))
                 p.drawLine(QPointF(start, line_y), QPointF(slots[index + 1].left() - 12, line_y))
             if index == self.current:
                 p.setPen(Qt.NoPen)
-                p.setBrush(QColor(tok["accent"]))
+                p.setBrush(QColor(tok["accent_soft"]))
+                p.drawEllipse(circle.adjusted(-4, -4, 4, 4))
+                glow = QLinearGradient(circle.topLeft(), circle.bottomLeft())
+                glow.setColorAt(0, QColor(tok["accent_top"]))
+                glow.setColorAt(1, QColor(tok["accent"]))
+                p.setBrush(QBrush(glow))
                 p.drawEllipse(circle)
                 p.setPen(QColor(tok["on_accent"]))
                 p.setFont(number_font)
@@ -181,7 +186,7 @@ class StepBar(QWidget):
                 text_color = tok["muted"] if index <= self.reachable else tok["faint"]
             p.setPen(QColor(text_color))
             p.setFont(label_font)
-            text_rect = QRectF(circle.right() + 12, 0, rect.width() - d - 12, self.height())
+            text_rect = QRectF(circle.right() + 12, 0, rect.width() - d - 16, self.height())
             p.drawText(text_rect, Qt.AlignVCenter | Qt.AlignLeft, self.labels[index])
 
 
@@ -193,10 +198,16 @@ class ProgressRing(QWidget):
         self.value = 0
         self.maximum = 1
         self.caption = ""
+        self.shown = 0.0  # çizilen oran; hedefe yumuşakça yaklaşır
+        self._tween = motion.ValueTween(self._set_shown, parent=self)
         self.setFixedSize(220, 220)
 
     def set_progress(self, value: int, maximum: int, caption: str = "") -> None:
         self.value, self.maximum, self.caption = value, max(maximum, 1), caption
+        self._tween.set_target(min(self.value / self.maximum, 1.0))
+
+    def _set_shown(self, fraction: float) -> None:
+        self.shown = fraction
         self.update()
 
     def paintEvent(self, _event) -> None:  # noqa: N802
@@ -207,9 +218,14 @@ class ProgressRing(QWidget):
         rect = QRectF(stroke / 2, stroke / 2, self.width() - stroke, self.height() - stroke)
         p.setPen(QPen(QColor(tok["sunken"]), stroke, Qt.SolidLine, Qt.RoundCap))
         p.drawArc(rect, 0, 360 * 16)
-        fraction = min(self.value / self.maximum, 1.0)
+        fraction = min(self.shown, 1.0)
         if fraction > 0:
-            p.setPen(QPen(QColor(tok["accent"]), stroke, Qt.SolidLine, Qt.RoundCap))
+            sweep = QConicalGradient(rect.center(), 90)
+            # Konik gradyan saat yönünün tersine ilerler: kuyruk (tepe) açık, baş koyu vurgu.
+            sweep.setColorAt(0.0, QColor(tok["accent"]))
+            sweep.setColorAt(max(1.0 - fraction, 0.0), QColor(tok["accent"]))
+            sweep.setColorAt(1.0, QColor(tok["accent_top"]))
+            p.setPen(QPen(QBrush(sweep), stroke, Qt.SolidLine, Qt.RoundCap))
             p.drawArc(rect, 90 * 16, int(-fraction * 360 * 16))
         big = QFont(MONO)
         big.setPixelSize(44)
@@ -225,22 +241,25 @@ class ProgressRing(QWidget):
 
 
 class FadeStack(QStackedWidget):
-    """Sayfa değişiminde kısa bir solma geçişi yapan yığın."""
+    """Sayfa değişiminde yeni sayfayı ilerleme yönünden kaydırıp solduran yığın.
+
+    Sayfa hemen değişir (durum ve testler için); geçiş yalnız görünüştür, girdiyi engellemez.
+    """
 
     def setCurrentIndex(self, index: int) -> None:  # noqa: N802
-        if index == self.currentIndex():
-            return super().setCurrentIndex(index)
+        previous = self.currentIndex()
         super().setCurrentIndex(index)
-        widget = self.currentWidget()
-        effect = QGraphicsOpacityEffect(widget)
-        widget.setGraphicsEffect(effect)
-        anim = QPropertyAnimation(effect, b"opacity", widget)
-        anim.setDuration(180)
-        anim.setStartValue(0.0)
-        anim.setEndValue(1.0)
-        anim.setEasingCurve(QEasingCurve.OutCubic)
-        anim.finished.connect(lambda w=widget: w.setGraphicsEffect(None))
-        anim.start()
+        if index != previous and previous >= 0 and self.currentIndex() == index:
+            motion.slide_in(self.currentWidget(), 1 if index > previous else -1)
+
+    def setCurrentWidget(self, widget: QWidget) -> None:  # noqa: N802
+        self.setCurrentIndex(self.indexOf(widget))
+
+    def set_current(self, widget: QWidget, animate: bool = True) -> None:
+        if animate:
+            self.setCurrentWidget(widget)
+        else:
+            QStackedWidget.setCurrentWidget(self, widget)
 
 
 class IconButton(QPushButton):
