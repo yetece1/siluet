@@ -6,7 +6,7 @@ from pathlib import Path
 from PySide6.QtCore import Qt, Signal, Slot
 from PySide6.QtWidgets import (
     QFileDialog, QFrame, QGridLayout, QHBoxLayout, QInputDialog, QLabel, QListWidget, QMessageBox, QProgressBar,
-    QPushButton, QStackedWidget, QToolButton, QVBoxLayout, QWidget,
+    QGraphicsDropShadowEffect, QPushButton, QStackedWidget, QToolButton, QVBoxLayout, QWidget,
 )
 
 from ..crypto_store import WrongPasswordError
@@ -56,6 +56,12 @@ class DropZone(QFrame):
         self.setProperty("active", active)
         self.style().unpolish(self)
         self.style().polish(self)
+        # Sürükleme sırasında gölge zinober ışımaya döner.
+        effect = self.graphicsEffect()
+        if isinstance(effect, QGraphicsDropShadowEffect):
+            effect.setColor(motion.shadow_color(1.6, accent=True) if active else motion.shadow_color(0.9))
+            effect.setBlurRadius(44 if active else 30)
+            effect.setOffset(0, 4 if active else 6)
 
     def dragEnterEvent(self, event) -> None:  # noqa: N802
         if self.isEnabled() and self._paths(event):
@@ -147,10 +153,11 @@ class ProjectView(QWidget):
         tile = QLabel()
         tile.setFixedSize(56, 56)
         tile.setAlignment(Qt.AlignCenter)
-        tile.setPixmap(icons.pixmap("upload", tok["accent"], 24))
-        tile.setStyleSheet(f"background: {tok['accent_soft']}; border-radius: 18px;")
+        tile.setPixmap(icons.pixmap("upload", tok["on_accent"], 24))
+        tile.setObjectName("accent_tile")
+        tile.setStyleSheet("border-radius: 18px;")
         zone.addWidget(tile, 0, Qt.AlignVCenter)
-        motion.shadow(self.drop_zone, blur=26, y=5, strength=0.8)
+        motion.shadow(self.drop_zone, blur=30, y=6, strength=0.9)
         text = QVBoxLayout()
         text.setSpacing(4)
         title = QLabel(t("files.drop_title"))
@@ -193,6 +200,7 @@ class ProjectView(QWidget):
         self.tree_empty.setObjectName("muted")
         self.tree_empty.setAlignment(Qt.AlignCenter)
         card_layout.addWidget(self.tree_empty, 1)
+        motion.shadow(list_card, blur=28, y=6)
         layout.addWidget(list_card, 1)
 
         footer = QHBoxLayout()
@@ -208,7 +216,7 @@ class ProjectView(QWidget):
         self.next_button.setIcon(icons.icon("arrow_right", tok["on_accent"], 16))
         self.next_button.setLayoutDirection(Qt.RightToLeft)
         self.next_button.setCursor(Qt.PointingHandCursor)
-        motion.lift_on_hover(self.next_button, rest=(14, 3), lifted=(22, 6), accent=True)
+        motion.lift_on_hover(self.next_button, rest=(18, 5), lifted=(28, 8), accent=True, accent_rest=True)
         footer.addWidget(self.next_button)
         layout.addLayout(footer)
 
@@ -247,7 +255,7 @@ class ProjectView(QWidget):
             box.addWidget(value)
             box.addWidget(caption)
             self.stat_labels[key] = value
-            motion.shadow(cell, blur=20, y=3)
+            motion.shadow(cell, blur=28, y=6)
             stats.addWidget(cell, 0, column)
         layout.addLayout(stats)
         layout.addSpacing(28)
@@ -270,7 +278,7 @@ class ProjectView(QWidget):
         self.open_output_button = QPushButton(t("review.open"))
         output_row.addWidget(self.output_button)
         output_row.addWidget(self.open_output_button)
-        motion.shadow(output_card, blur=20, y=3)
+        motion.shadow(output_card, blur=28, y=6)
         layout.addWidget(output_card)
         layout.addSpacing(28)
 
@@ -298,7 +306,7 @@ class ProjectView(QWidget):
             checks.addWidget(holder, index % 3, index // 3)
             self.check_rows.append((mark, text))
             self.check_widgets.append(holder)
-        motion.shadow(checks_card, blur=20, y=3)
+        motion.shadow(checks_card, blur=28, y=6)
         layout.addWidget(checks_card)
         layout.addSpacing(14)
         self.blocker_label = QLabel()
@@ -318,7 +326,7 @@ class ProjectView(QWidget):
         self.start_button.setMinimumWidth(180)
         self.start_button.setIcon(icons.icon("lock", tok["on_accent"], 16))
         self.start_button.setCursor(Qt.PointingHandCursor)
-        motion.lift_on_hover(self.start_button, rest=(14, 3), lifted=(22, 6), accent=True)
+        motion.lift_on_hover(self.start_button, rest=(18, 5), lifted=(28, 8), accent=True, accent_rest=True)
         footer.addWidget(self.start_button)
         layout.addLayout(footer)
 
@@ -375,6 +383,7 @@ class ProjectView(QWidget):
         title_row.addWidget(self.result_tile)
         # Başarılı bitişte amblem: satırlar yeniden uzar ve tamam rozeti belirir.
         self.result_emblem = EmblemWidget(72)
+        motion.glow(self.result_emblem, blur=40, y=8, strength=0.7)
         title_row.addWidget(self.result_emblem)
         self.result_title = QLabel()
         self.result_title.setObjectName("display")
@@ -395,7 +404,7 @@ class ProjectView(QWidget):
             caption.setObjectName("stat_label")
             box.addWidget(value)
             box.addWidget(caption)
-            motion.shadow(cell, blur=20, y=3)
+            motion.shadow(cell, blur=28, y=6)
             numbers.addWidget(cell, 0, column)
         result.addLayout(numbers)
         result.addSpacing(18)
@@ -418,7 +427,7 @@ class ProjectView(QWidget):
         self.open_result_button = QPushButton(t("run.open_output"))
         self.open_result_button.setObjectName("primary")
         self.open_result_button.setIcon(icons.icon("folder", tokens()["on_accent"], 16))
-        motion.lift_on_hover(self.open_result_button, rest=(14, 3), lifted=(22, 6), accent=True)
+        motion.lift_on_hover(self.open_result_button, rest=(18, 5), lifted=(28, 8), accent=True, accent_rest=True)
         actions.addWidget(self.open_result_button)
         result.addLayout(actions)
         self.run_stack.addWidget(result_page)
@@ -611,6 +620,8 @@ class ProjectView(QWidget):
             notes.append(t("banner.failures", count=len(failures), names=names))
         self._set_banner(" ".join(notes))
         self._finish_worker()
+        if added or ambiguous:
+            self.tree.reveal()
 
     def resolve_ambiguous(self, path: Path, role: str) -> None:
         profile = next((p for p in self.ambiguous if _key(p.path) == _key(path)), None)

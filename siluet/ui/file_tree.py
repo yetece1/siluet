@@ -5,11 +5,12 @@ import os
 from functools import partial
 from pathlib import Path
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QPointF, Qt, QVariantAnimation, Signal
+from PySide6.QtGui import QBrush, QColor, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QAbstractItemView, QComboBox, QHeaderView, QMenu, QTreeWidget, QTreeWidgetItem
 
 from ..project import Project, ROLE_COUNTER, ROLE_MAIN
-from . import icons
+from . import icons, motion
 from .i18n import t
 from .theme import tokens
 
@@ -20,6 +21,25 @@ DATA_ROLE = Qt.UserRole + 1
 
 def _key(path) -> str:
     return os.path.normcase(str(Path(path).resolve()))
+
+
+class ChevronCombo(QComboBox):
+    """Yuvarlatılmış tür seçici; ok yerine temaya uyan ince bir köşeli ayraç çizer."""
+
+    def paintEvent(self, event) -> None:  # noqa: N802
+        super().paintEvent(event)
+        tok = tokens()
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        color = tok["faint"] if not self.isEnabled() else (tok["accent"] if self.underMouse() else tok["muted"])
+        pen = QPen(QColor(color), 1.6, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin)
+        p.setPen(pen)
+        cx, cy = self.width() - 15.0, self.height() / 2
+        path = QPainterPath(QPointF(cx - 4, cy - 2))
+        path.lineTo(cx, cy + 2)
+        path.lineTo(cx + 4, cy - 2)
+        p.drawPath(path)
+        p.end()
 
 
 class FileTree(QTreeWidget):
@@ -49,6 +69,68 @@ class FileTree(QTreeWidget):
         self._file_items: dict[str, QTreeWidgetItem] = {}
         self._ambiguous_items: dict[str, QTreeWidgetItem] = {}
         self.editable = True
+        self._reveal_order: dict[tuple[int, int], int] | None = None
+        self._reveal_ms = 0.0
+        self._reveal = QVariantAnimation(self)
+        self._reveal.valueChanged.connect(self._on_reveal)
+        self._reveal.finished.connect(self._end_reveal)
+
+    # -- satırların sırayla belirmesi --
+    REVEAL_STEP, REVEAL_FADE = 28, 200
+
+    @staticmethod
+    def _row_key(index) -> tuple[int, int]:
+        parent = index.parent()
+        return (parent.row() if parent.isValid() else -1, index.row())
+
+    def reveal(self) -> None:
+        """Satırları yukarıdan aşağı sırayla soldurarak gösterir (toplam ≤ ~400 ms)."""
+        if not motion.enabled():
+            return
+        order: dict[tuple[int, int], int] = {}
+        widgets: list[tuple[int, object]] = []
+        rows: list[QTreeWidgetItem] = []
+        for top in range(self.topLevelItemCount()):
+            parent = self.topLevelItem(top)
+            rows.append(parent)
+            if parent.isExpanded():
+                rows.extend(parent.child(i) for i in range(parent.childCount()))
+        if not rows:
+            return
+        step = min(self.REVEAL_STEP, max(8, (400 - self.REVEAL_FADE) // max(len(rows) - 1, 1)))
+        for position, row in enumerate(rows):
+            order[self._row_key(self.indexFromItem(row))] = position * step
+            widget = self.itemWidget(row, 1)
+            if widget is not None:
+                widgets.append((position * step, widget))
+        self._reveal_order = order
+        total = (len(rows) - 1) * step + self.REVEAL_FADE
+        self._reveal.stop()
+        self._reveal.setDuration(total)
+        self._reveal.setStartValue(0.0)
+        self._reveal.setEndValue(float(total))
+        for delay, widget in widgets:
+            motion.fade_in(widget, delay, self.REVEAL_FADE)
+        self._reveal_ms = 0.0
+        self._reveal.start()
+
+    def _on_reveal(self, value) -> None:
+        self._reveal_ms = float(value)
+        self.viewport().update()
+
+    def _end_reveal(self) -> None:
+        self._reveal_order = None
+        self.viewport().update()
+
+    def drawRow(self, painter, option, index) -> None:  # noqa: N802
+        if self._reveal_order is None:
+            return super().drawRow(painter, option, index)
+        delay = self._reveal_order.get(self._row_key(index), 0)
+        opacity = min(max((self._reveal_ms - delay) / self.REVEAL_FADE, 0.0), 1.0)
+        painter.save()
+        painter.setOpacity(opacity)
+        super().drawRow(painter, option, index)
+        painter.restore()
 
     # -- doldurma --
     def populate(self, project: Project, ambiguous: list, statuses: dict[str, str]) -> None:
@@ -60,6 +142,8 @@ class FileTree(QTreeWidget):
             root.setData(0, KIND_ROLE, KIND_AMBIGUOUS_ROOT)
             root.setData(0, DATA_ROLE, "__ambiguous__")
             root.setFlags(Qt.ItemIsEnabled)
+            for column in range(4):
+                root.setBackground(column, QBrush(QColor(tokens()["accent_soft"])))
             self.addTopLevelItem(root)
             for profile in ambiguous:
                 item = QTreeWidgetItem([profile.path.name, "", str(len(profile.sheets) or "—"), t("tree.waiting")])
@@ -68,7 +152,7 @@ class FileTree(QTreeWidget):
                 item.setToolTip(0, str(profile.path))
                 item.setFlags(Qt.ItemIsEnabled)
                 root.addChild(item)
-                combo = QComboBox()
+                combo = ChevronCombo()
                 combo.addItem(t("tree.choose_role_item"), "")
                 combo.addItem(t("role.main"), ROLE_MAIN)
                 combo.addItem(t("role.counter"), ROLE_COUNTER)
@@ -83,12 +167,15 @@ class FileTree(QTreeWidget):
             summary = t("tree.files_count", count=len(group.files)) + (f" · {kind}" if kind else "")
             top = QTreeWidgetItem([group.name, "", "", summary])
             top.setData(0, KIND_ROLE, KIND_GROUP)
-            top.setIcon(0, icons.icon("folder", tokens()["muted"], 16))
+            top.setIcon(0, icons.icon("folder", tokens()["accent"], 16))
             top.setData(0, DATA_ROLE, group.group_id)
             top.setFlags(Qt.ItemIsEnabled | Qt.ItemIsSelectable | Qt.ItemIsDropEnabled)
             font = top.font(0)
             font.setBold(True)
             top.setFont(0, font)
+            band = QBrush(QColor(tokens()["band"]))
+            for column in range(self.columnCount()):
+                top.setBackground(column, band)
             self.addTopLevelItem(top)
             for entry in group.files:
                 path = Path(entry.path)
@@ -100,7 +187,7 @@ class FileTree(QTreeWidget):
                 child.setToolTip(0, str(path))
                 child.setFlags(Qt.ItemIsEnabled | Qt.ItemIsSelectable | Qt.ItemIsDragEnabled)
                 top.addChild(child)
-                combo = QComboBox()
+                combo = ChevronCombo()
                 for role in (ROLE_MAIN, ROLE_COUNTER):
                     combo.addItem(t("role.main" if role == ROLE_MAIN else "role.counter"), role)
                 combo.setCurrentIndex(combo.findData(entry.role))
