@@ -92,7 +92,11 @@ class StartView(QWidget):
         description.setObjectName("muted")
         description.setWordWrap(True)
         description.setMaximumWidth(640)
-        words.addWidget(description)
+        # Ayrı satırda: dikey yerleşim, çocuklarının en dar azami genişliğiyle sınırlanır.
+        description_row = QHBoxLayout()
+        description_row.addWidget(description, 1)
+        description_row.addStretch(0)
+        words.addLayout(description_row)
         words.addStretch(1)
         hero.addLayout(words, 1)
         # Amblem: açılışta sırtlar sırayla çizilir, ardından tablo satırları uzar.
