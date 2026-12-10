@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.1.0 — 2026-12
 
 ### Interface
 - New emblem: the left half of a fingerprint whose ridges run on to the right as table rows. It is the app, window and package icon (PNG, ICO), sits next to the wordmark in the sidebar and in the password dialogs, and draws itself once on the start screen.
