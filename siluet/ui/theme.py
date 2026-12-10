@@ -1,8 +1,15 @@
-"""Görsel dil: mürekkep ve kâğıt.
+"""Görsel dil: derinliği olan mürekkep ve kâğıt.
 
 Açık temada sıcak kâğıt zemin üzerine mürekkep, koyu temada tersi. Tek vurgu rengi
-zinober; birincil eylemde, etkin adımda ve dikkat gerektiren yerde kullanılır. Derinlik
-gölge veya gradyanla değil, üst üste binen yüzey tonlarıyla verilir.
+zinober; birincil eylemde, etkin adımda, amblemde ve dikkat gerektiren yerde kullanılır.
+
+Derinlik üç katmanla verilir, hepsi ölçülü:
+- Yüzeyler (kenar çubuğu, kartlar, düğmeler) yukarıdan aşağı çok hafif bir gradyan taşır
+  ve üst kenarları biraz daha açıktır; ışık yukarıdan gelir.
+- Yumuşak gölgeler yalnız yüzen panellerde: kenar çubuğu, kartlar, bırakma alanı, birincil
+  düğme (``motion.shadow`` / ``motion.lift_on_hover``). Gölge rengi temadan gelir (``shadow``).
+- Hareket kısa ve sessizdir (``motion`` modülü): adımlar arası kayarak solma, üzerine gelince
+  kalkan kartlar, yumuşak ilerleme. Hareket kapalıyken görünüm aynı, yalnız durağandır.
 """
 from __future__ import annotations
 
@@ -22,6 +29,8 @@ TOKENS: dict[str, dict[str, str]] = {
         "ink": "#18171b", "muted": "#6c675f", "faint": "#a19b91",
         "accent": "#d4472a", "accent_hover": "#b93c22", "on_accent": "#ffffff", "accent_soft": "#f7e1d9",
         "ok": "#2f7a4f", "ok_soft": "#dcebe1", "selection": "#ece4d7",
+        "panel_top": "#fcfbf8", "surface_top": "#ffffff", "edge": "#ffffff", "accent_top": "#e2583a",
+        "accent_deep": "#a93720", "shadow": "#2e4a3018",
     },
     "dark": {
         "bg": "#0d0d10", "panel": "#141418", "surface": "#18181d", "raised": "#1f1f25", "sunken": "#25252c",
@@ -29,6 +38,8 @@ TOKENS: dict[str, dict[str, str]] = {
         "ink": "#ece8e1", "muted": "#908b84", "faint": "#5d5953",
         "accent": "#f0603f", "accent_hover": "#ff7959", "on_accent": "#111114", "accent_soft": "#33201b",
         "ok": "#6cc28a", "ok_soft": "#1b2a21", "selection": "#28241f",
+        "panel_top": "#1b1b21", "surface_top": "#202027", "edge": "#34343d", "accent_top": "#ff7a58",
+        "accent_deep": "#d9502f", "shadow": "#a0000000",
     },
 }
 
@@ -47,11 +58,12 @@ def current_mode() -> str:
 STYLE = """
 * {{ font-family: "{sans}"; }}
 QWidget {{ color: {ink}; font-size: 10pt; }}
-QMainWindow, QDialog, QWidget#content, QWidget#root {{ background: {bg}; }}
+QMainWindow, QWidget#content, QWidget#root {{ background: {bg}; }}
+QDialog {{ background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {panel_top}, stop:1 {bg}); }}
 QToolTip {{ background: {raised}; color: {ink}; border: 1px solid {line}; border-radius: 6px; padding: 5px 8px; }}
 
 /* Yüzen kenar çubuğu paneli */
-QFrame#sidebar {{ background: {panel}; border: 1px solid {line}; border-radius: 18px; }}
+QFrame#sidebar {{ background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {panel_top}, stop:1 {panel}); border: 1px solid {line}; border-top-color: {edge}; border-radius: 18px; }}
 QLabel#wordmark {{ font-size: 25pt; font-weight: 600; letter-spacing: -0.6px; }}
 QLabel#tagline {{ color: {muted}; }}
 QLabel#eyebrow {{ font-family: "{mono}"; font-size: 8pt; color: {muted}; letter-spacing: 1.4px; }}
@@ -61,7 +73,7 @@ QLabel#chip {{ font-family: "{mono}"; font-size: 8pt; color: {ok}; background: {
 QLabel#how_num {{ font-family: "{mono}"; color: {accent}; font-size: 9pt; }}
 QLabel#version {{ font-family: "{mono}"; font-size: 8pt; color: {faint}; }}
 QFrame#rule {{ background: {line}; max-height: 1px; min-height: 1px; border: none; }}
-QFrame#project_card {{ background: {surface}; border: 1px solid {line}; border-radius: 14px; }}
+QFrame#project_card {{ background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {surface_top}, stop:1 {surface}); border: 1px solid {line}; border-top-color: {edge}; border-radius: 14px; }}
 
 /* Başlıklar */
 QLabel#display {{ font-size: 34pt; font-weight: 600; letter-spacing: -1.2px; }}
@@ -71,16 +83,17 @@ QLabel#warning {{ color: {accent}; }}
 QLabel#ok {{ color: {ok}; }}
 QLabel#stat {{ font-family: "{mono}"; font-size: 28pt; font-weight: 500; }}
 QLabel#stat_label {{ font-family: "{mono}"; font-size: 8pt; color: {muted}; letter-spacing: 1.4px; }}
-QLabel#banner {{ background: {accent_soft}; border-radius: 10px; padding: 10px 14px; }}
+QLabel#banner {{ background: {accent_soft}; border-left: 3px solid {accent}; border-radius: 10px; padding: 10px 14px; }}
 QLabel#icon_tile {{ background: {sunken}; border-radius: 12px; }}
 
 /* Düğmeler: hap biçimi */
-QPushButton {{ background: {surface}; border: 1px solid {line_strong}; border-radius: 18px; padding: 8px 18px; min-height: 18px; }}
-QPushButton:hover {{ border-color: {ink}; }}
-QPushButton:pressed {{ background: {sunken}; }}
+QPushButton {{ background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {surface_top}, stop:1 {surface}); border: 1px solid {line_strong}; border-top-color: {line}; border-radius: 18px; padding: 8px 18px; min-height: 18px; }}
+QPushButton:hover {{ border-color: {ink}; background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {raised}, stop:1 {surface_top}); }}
+QPushButton:pressed {{ background: {sunken}; padding: 9px 18px 7px 18px; }}
 QPushButton:disabled {{ color: {faint}; border-color: {line}; background: transparent; }}
-QPushButton#primary {{ background: {accent}; color: {on_accent}; border: 1px solid {accent}; font-weight: 600; padding: 10px 24px; border-radius: 20px; }}
-QPushButton#primary:hover {{ background: {accent_hover}; border-color: {accent_hover}; }}
+QPushButton#primary {{ background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {accent_top}, stop:1 {accent}); color: {on_accent}; border: 1px solid {accent}; border-top-color: {accent_top}; font-weight: 600; padding: 10px 24px; border-radius: 20px; }}
+QPushButton#primary:hover {{ background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {accent}, stop:1 {accent_hover}); border-color: {accent_hover}; }}
+QPushButton#primary:pressed {{ background: {accent_deep}; border-color: {accent_deep}; padding: 11px 24px 9px 24px; }}
 QPushButton#primary:disabled {{ background: {sunken}; color: {faint}; border-color: {sunken}; }}
 QPushButton#quiet {{ background: transparent; border: none; border-radius: 10px; color: {muted}; padding: 8px 10px; text-align: left; }}
 QPushButton#quiet:hover {{ background: {sunken}; color: {ink}; }}
@@ -89,16 +102,17 @@ QWidget#lang_switch {{ background: {sunken}; border-radius: 16px; }}
 QPushButton#lang {{ background: transparent; border: none; border-radius: 13px; padding: 4px 10px; font-family: "{mono}"; font-size: 8.5pt; color: {muted}; min-height: 18px; }}
 QPushButton#lang:checked {{ background: {raised}; color: {ink}; }}
 QPushButton#lang:hover:!checked {{ color: {ink}; }}
-QPushButton#action_card {{ background: {surface}; border: 1px solid {line}; border-radius: 18px; padding: 0; text-align: left; min-height: 150px; }}
-QPushButton#action_card:hover {{ border-color: {accent}; background: {raised}; }}
+QPushButton#action_card {{ background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {surface_top}, stop:1 {surface}); border: 1px solid {line}; border-top-color: {edge}; border-radius: 18px; padding: 0; text-align: left; min-height: 150px; }}
+QPushButton#action_card:hover {{ border-color: {accent}; background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {raised}, stop:1 {surface_top}); }}
+QPushButton#action_card:pressed {{ background: {surface}; }}
 QToolButton {{ border: none; border-radius: 12px; padding: 4px; }}
 QToolButton:hover {{ background: {sunken}; }}
 
 /* Kartlar ve sürükle-bırak alanı */
-QFrame#dropzone {{ border: 1.5px dashed {line_strong}; background: {surface}; border-radius: 20px; }}
+QFrame#dropzone {{ border: 1.5px dashed {line_strong}; background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {surface_top}, stop:1 {surface}); border-radius: 20px; }}
 QFrame#dropzone[active="true"] {{ border: 1.5px solid {accent}; background: {accent_soft}; }}
-QFrame#card {{ border: 1px solid {line}; background: {surface}; border-radius: 16px; }}
-QFrame#list_card {{ border: 1px solid {line}; background: {surface}; border-radius: 16px; }}
+QFrame#card {{ border: 1px solid {line}; border-top-color: {edge}; background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {surface_top}, stop:1 {surface}); border-radius: 16px; }}
+QFrame#list_card {{ border: 1px solid {line}; border-top-color: {edge}; background: {surface}; border-radius: 16px; }}
 
 /* Listeler ve ağaç */
 QTreeWidget, QListWidget {{ background: transparent; border: none; outline: 0; }}
@@ -120,7 +134,7 @@ QMenu::item:selected {{ background: {selection}; }}
 
 /* İlerleme */
 QProgressBar {{ border: none; background: {sunken}; border-radius: 3px; max-height: 6px; min-height: 6px; }}
-QProgressBar::chunk {{ background: {accent}; border-radius: 3px; }}
+QProgressBar::chunk {{ background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 {accent}, stop:1 {accent_top}); border-radius: 3px; }}
 
 /* Kaydırma çubukları */
 QScrollBar:vertical {{ background: transparent; width: 10px; margin: 2px; }}
